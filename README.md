@@ -26,6 +26,7 @@ The navigator treats `*.download-info.md` files and `Download Butler Index.md` a
 Computer Collection/
 ├── collection_catalog.py
 ├── collection_catalog.json
+├── rebuild_catalog_server.sh
 ├── Netronics/
 ├── Imsai 8080/
 ├── ...
@@ -66,6 +67,26 @@ python3 collection_catalog.py serve \
 ```
 
 The editor has no authentication, so binding to `0.0.0.0` should only be used on a trusted LAN.
+
+## Rebuild and restart helper
+
+For the TrueNAS collection server, `rebuild_catalog_server.sh` performs the normal maintenance cycle in one command:
+
+```bash
+./rebuild_catalog_server.sh
+```
+
+It rebuilds the catalog, stops the existing matching navigator server if one is running, then starts a fresh server on port 8080. Server output is appended to:
+
+```text
+/mnt/Pool1/Hobby/Computer Collection/Collection_Catalog/server.log
+```
+
+The helper currently assumes the collection root is:
+
+```text
+/mnt/Pool1/Hobby/Computer Collection
+```
 
 ## Browsing behavior
 
