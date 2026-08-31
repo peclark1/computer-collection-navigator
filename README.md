@@ -1,0 +1,76 @@
+# Computer Collection Navigator
+
+A lightweight HTML catalog and browser for a historical computer collection, with an optional local metadata editor.
+
+The navigator scans configured collection directories, generates browsable folder and item pages, supports previews/search, and keeps hand-edited catalog metadata separate from the historical archive.
+
+## Current version
+
+The current working version is **v1.2.0**.
+
+### Download Butler provenance integration
+
+v1.2 understands metadata sidecars produced by [Download Butler](https://github.com/peclark1/download-butler):
+
+```text
+KIMVol0001.pdf
+KIMVol0001.pdf.download-info.md
+Download Butler Index.md
+```
+
+The navigator treats `*.download-info.md` files and `Download Butler Index.md` as metadata rather than collection content. It associates each sidecar with its sibling file, displays source/provenance information on the Details page, and includes provenance in search. Hand-edited navigator metadata remains authoritative over automatically captured Download Butler descriptions.
+
+## Typical collection layout
+
+```text
+Computer Collection/
+├── collection_catalog.py
+├── collection_catalog.json
+├── Netronics/
+├── Imsai 8080/
+├── ...
+└── Collection_Catalog/
+    ├── index.html
+    ├── browse/
+    ├── items/
+    ├── thumbnails/
+    ├── assets/
+    └── metadata/
+        └── catalog_metadata.json
+```
+
+Everything under `Collection_Catalog/` is rebuildable except `metadata/`, which contains catalog edits.
+
+## Requirements
+
+Python 3.10+.
+
+Optional:
+
+- Pillow for cached image thumbnails
+- `pdftoppm` from Poppler for PDF page-one previews
+
+## Build
+
+```bash
+python3 collection_catalog.py build "/mnt/Pool1/Hobby/Computer Collection"
+```
+
+## Editor/server mode
+
+```bash
+python3 collection_catalog.py serve \
+  "/mnt/Pool1/Hobby/Computer Collection" \
+  --host 0.0.0.0 \
+  --port 8080
+```
+
+The editor has no authentication, so binding to `0.0.0.0` should only be used on a trusted LAN.
+
+## Browsing behavior
+
+- Image thumbnail/title opens an in-page lightbox gallery.
+- PDF/document thumbnail/title opens the original artifact in a new tab.
+- Each item has a dedicated **ⓘ Details** page.
+- Collection-wide search includes title, path, descriptions, tags, and Download Butler provenance.
+- Metadata edits are stored separately in `Collection_Catalog/metadata/catalog_metadata.json`.
