@@ -17,7 +17,7 @@ and JSON arrays of original and converted PDF paths relative to the IBM
 manuals directory.
 
 The manuals page searches publication number, title, description, year, and
-series, filters by product family and PDF availability, and displays 50 results per page. Series, product-family and year dropdowns show available publication counts. It
+series, filters by product family and PDF availability, and displays 50 results per page. Series, product-family, year and PDF-availability filters show publication counts and support multiple selections through checkbox lists. Long option lists include search. Choices within one filter are ORed; different active filters are ANDed. Clear filters resets the selections without clearing the text search. It
 prefers an original PDF when available but exposes both versions. The
 collection-wide search includes a link to run the same query against the
 manuals index. No per-manual HTML pages or thumbnails are generated.
@@ -40,6 +40,8 @@ Run regression tests with:
 
 ```bash
 python3 -m unittest -v test_manuals
+# Optional client-side regression (requires Node.js):
+node test_manual_filters.js
 ```
 
 ### Download Butler provenance integration
