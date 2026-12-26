@@ -52,19 +52,29 @@ mkdir -p "$(dirname "$LOG")"
 
 nohup python3 "$SCRIPT" serve "$ROOT" \
     --host "$HOST" \
-    --port "$PORT" \
+    --port "$PORT" --no-build \
     >>"$LOG" 2>&1 &
 
 NEW_PID=$!
-sleep 1
+READY=0
+for _ in {1..60}; do
+    if ! kill -0 "$NEW_PID" 2>/dev/null; then
+        break
+    fi
+    if curl -fsS --max-time 1 "http://127.0.0.1:$PORT/api/status" >/dev/null 2>&1; then
+        READY=1
+        break
+    fi
+    sleep 1
+done
 
-if kill -0 "$NEW_PID" 2>/dev/null; then
+if (( READY )) && kill -0 "$NEW_PID" 2>/dev/null; then
     echo "Catalog server started successfully."
     echo "PID:  $NEW_PID"
     echo "Port: $PORT"
     echo "Log:  $LOG"
 else
-    echo "ERROR: Catalog server failed to start."
+    echo "ERROR: Catalog server did not become ready."
     echo "Check: $LOG"
     exit 1
 fi
