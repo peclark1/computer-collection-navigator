@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from urllib.request import urlopen
 from urllib.error import HTTPError
 from urllib.parse import quote
@@ -55,6 +56,30 @@ class ManualCatalogTests(unittest.TestCase):
         self.assertIn('Example <book>', index)
         self.assertEqual(len(b.manual_files), 2)
 
+    def test_manual_categories_and_customization(self):
+        b = Builder(self.root)
+        b.build()
+        self.assertEqual(b.manuals[0]['series_label'], 'AS/400, iSeries and IBM i')
+        self.assertIn('AS/400, iSeries and IBM i', b.manuals[0]['product_families'])
+        categories = self.ibm / 'manual_categories.json'
+        custom = {'series_labels': {'SC41': 'Custom label'},
+                  'product_families': [{'label': 'Example family', 'patterns': ['Example']}]}
+        categories.write_text(json.dumps(custom))
+        b.build()
+        self.assertEqual(b.manuals[0]['series_label'], 'Custom label')
+        self.assertEqual(b.manuals[0]['product_families'], ['Example family'])
+        self.assertEqual(json.loads(categories.read_text()), custom)
+
+    def test_serve_completed_build_without_rebuilding(self):
+        Builder(self.root).build()
+        with patch.object(Builder, 'build', side_effect=AssertionError('unexpected rebuild')):
+            s = Server(self.root, '127.0.0.1', 0, no_build=True)
+        self.assertEqual(len(s.b.manual_files), 2)
+
+    def test_missing_build_state_requires_build(self):
+        with self.assertRaises(ValueError):
+            Server(self.root, '127.0.0.1', 0, no_build=True)
+
     def test_missing_index_preserves_existing_behavior(self):
         self.index.unlink()
         b = Builder(self.root)
@@ -67,7 +92,8 @@ class ManualCatalogTests(unittest.TestCase):
             Builder(self.root).build()
 
     def test_server_manual_pdf_allowlist(self):
-        s = Server(self.root, '127.0.0.1', 0)
+        Builder(self.root).build()
+        s = Server(self.root, '127.0.0.1', 0, no_build=True)
         httpd = ThreadingHTTPServer(('127.0.0.1',0), s.H)
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         thread.start()
