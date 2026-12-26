@@ -112,7 +112,7 @@ For the TrueNAS collection server, `rebuild_catalog_server.sh` performs the norm
 ./rebuild_catalog_server.sh
 ```
 
-It rebuilds the catalog once, stops the existing matching navigator server if one is running, then starts a fresh server on port 8080 using `serve --no-build`. The helper polls HTTP readiness instead of assuming a running Python process is ready. For a server-only restart after a completed compatible build, pass `--no-build` to `serve`; omit it when the catalog needs rebuilding. Server output is appended to:
+It rebuilds the catalog once, then restarts the managed systemd service if its unit is loaded. Otherwise it stops the existing matching standalone server and starts a fresh server on port 8080 using `serve --no-build`. Run the helper as the collection owner; only the managed-service restart requires sudo. The helper polls HTTP readiness instead of assuming a running Python process is ready. For a server-only restart after a completed compatible build, pass `--no-build` to `serve`; omit it when the catalog needs rebuilding. For a standalone server, output is appended to:
 
 ```text
 /mnt/Pool1/Hobby/Computer Collection/Collection_Catalog/server.log
@@ -123,6 +123,56 @@ The helper currently assumes the collection root is:
 ```text
 /mnt/Pool1/Hobby/Computer Collection
 ```
+
+## TrueNAS SCALE automatic startup
+
+Use a TrueNAS **Post Init** command to register a systemd service on each boot.
+This keeps the boot configuration in TrueNAS, rather than depending on custom
+files in the OS partition. It starts the existing built catalog without
+rescanning or converting any documents. The service runs as the collection
+owner, not root, and systemd restarts it after unexpected failures.
+
+1. Complete a compatible catalog build first. Stop any existing standalone
+   navigator process on port 8080 (inspect its PID before stopping it).
+2. On the NAS, generate the one-line boot command (replace the account name
+   with the non-root owner of your collection):
+
+   ```bash
+   python3 catalog_service.py "/mnt/Pool1/Hobby/Computer Collection" YOUR_USER
+   ```
+
+   Review the generated command. It creates the runtime unit in
+   `/run/systemd/system`, reloads systemd, and starts the service. To test it
+   immediately without rebooting, run the command from a root shell.
+3. In TrueNAS, open **System Settings → Advanced → Init/Shutdown Scripts**
+   (labels vary by release). Add a **Command** task, paste the generated line,
+   select **Post Init**, enable it, and save. Use a timeout of 60 seconds.
+   The pool must be mounted and the built catalog accessible to the service
+   account. The command is saved in the TrueNAS configuration and recreates
+   the runtime unit at each boot.
+4. Check the service:
+
+   ```bash
+   sudo systemctl status computer-collection-catalog.service
+   curl -fsS http://127.0.0.1:8080/api/status
+   sudo journalctl -u computer-collection-catalog.service -n 50
+   ```
+
+Service maintenance:
+
+```bash
+sudo systemctl restart computer-collection-catalog.service
+sudo systemctl stop computer-collection-catalog.service
+sudo systemctl start computer-collection-catalog.service
+```
+
+Do not use `systemctl enable` for this runtime unit; TrueNAS Post Init starts
+it on each boot. The rebuild helper detects the loaded service and restarts
+it after a successful build. Managed server output goes to the systemd
+journal rather than `server.log`. The port is exposed to the trusted LAN
+only; do not forward it to the internet. If a pool is locked at boot, start
+the service after unlocking the pool. To remove automatic startup, disable
+the TrueNAS task and stop the service.
 
 ## Browsing behavior
 
