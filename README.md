@@ -17,7 +17,7 @@ and JSON arrays of original and converted PDF paths relative to the IBM
 manuals directory.
 
 The manuals page searches publication number, title, description, year, and
-series, filters by PDF availability, and displays 50 results per page. It
+series, filters by product family and PDF availability, and displays 50 results per page. Series, product-family and year dropdowns show available publication counts. It
 prefers an original PDF when available but exposes both versions. The
 collection-wide search includes a link to run the same query against the
 manuals index. No per-manual HTML pages or thumbnails are generated.
@@ -33,6 +33,8 @@ The server serves only the indexed manual PDFs through this dedicated section,
 and streams file contents rather than loading whole PDFs into memory. As
 with the rest of the navigator, use the server only on a trusted LAN.
 Search covers catalog metadata, not the entire text of every PDF.
+
+On the first manual build the navigator creates `Manuals/IBM/manual_categories.json` beside the source directories. Edit `series_labels` to customize the descriptive series names; edit `product_families` to customize the label, optional series codes and case-insensitive regex patterns matched against titles/descriptions. The defaults are collection-oriented descriptions, not official IBM categories. Publications may match multiple families; unmatched publications are shown as Unclassified. Unknown series keep their codes. Rebuild to apply edits; existing category customization is preserved.
 
 Run regression tests with:
 
@@ -108,7 +110,7 @@ For the TrueNAS collection server, `rebuild_catalog_server.sh` performs the norm
 ./rebuild_catalog_server.sh
 ```
 
-It rebuilds the catalog, stops the existing matching navigator server if one is running, then starts a fresh server on port 8080. Server output is appended to:
+It rebuilds the catalog once, stops the existing matching navigator server if one is running, then starts a fresh server on port 8080 using `serve --no-build`. The helper polls HTTP readiness instead of assuming a running Python process is ready. For a server-only restart after a completed compatible build, pass `--no-build` to `serve`; omit it when the catalog needs rebuilding. Server output is appended to:
 
 ```text
 /mnt/Pool1/Hobby/Computer Collection/Collection_Catalog/server.log
