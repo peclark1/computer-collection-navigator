@@ -57,8 +57,74 @@ DEFAULT_CFG = {
 }
 DEFAULT_META = {'_schema': 1, 'entries': {}}
 
+# Descriptive, collection-oriented labels, not official IBM classifications.
+DEFAULT_MANUAL_CATEGORIES = {
+    'series_labels': {
+        'GA19': 'AS/400 and iSeries system handbooks',
+        'GA22': 'Mainframe hardware and system documentation',
+        'GC24': 'VM and z/VM publications',
+        'GC28': 'MVS, OS/390 and related products',
+        'GC33': 'CICS, MQ, GDDM and related products',
+        'GC41': 'AS/400 and iSeries publications',
+        'GG24': 'IBM technical support and ITSO publications',
+        'SA22': 'z/OS and mainframe system documentation',
+        'SA23': 'z/OS system and security documentation',
+        'SA41': 'AS/400 hardware and installation',
+        'SC09': 'Programming languages, compilers and databases',
+        'SC21': 'System/34, System/36, System/38 and AS/400',
+        'SC24': 'VM and z/VM publications',
+        'SC26': 'Storage, data management and programming',
+        'SC28': 'MVS, OS/390 and related products',
+        'SC30': 'Network control and communications',
+        'SC31': 'Communications, networking and related products',
+        'SC33': 'CICS, MQ, GDDM and related products',
+        'SC34': 'CICS, ISPF and related products',
+        'SC35': 'DFSMS and storage administration',
+        'SC41': 'AS/400, iSeries and IBM i',
+        'SG24': 'IBM Redbooks',
+        'SY28': 'MVS and OS/390 diagnosis',
+        'SY44': 'AS/400 service and repair',
+        'Other': 'Other publication-number formats',
+        'Unmatched': 'No matched IBM metadata',
+    },
+    'product_families': [
+        {'label': 'AS/400, iSeries and IBM i',
+         'series': ['SC41', 'SA41', 'SY44', 'GA19', 'GC41'],
+         'patterns': [r'\b(?:AS\s*[/_-]?\s*400|OS\s*[/_-]?\s*400|iSeries|i5/OS|System\s+i|IBM\s+i|PC\s+Support/400|RPG/400|COBOL/400)\b']},
+        {'label': 'System/34', 'patterns': [r'\b(?:System\s*[/_-]?\s*34|S/34)\b']},
+        {'label': 'System/36', 'patterns': [r'\b(?:System\s*[/_-]?\s*36|S/36)\b']},
+        {'label': 'System/38', 'patterns': [r'\b(?:System\s*[/_-]?\s*38|S/38)\b']},
+        {'label': 'System/360, 370, 390 and IBM Z',
+         'patterns': [r'\b(?:System\s*[/_-]?\s*(?:360|370|390)|S\s*/\s*(?:360|370|390)|zSeries|System\s+z|IBM\s+z|Parallel\s+Sysplex)\b']},
+        {'label': 'MVS, OS/390 and z/OS',
+         'series': ['SY28'],
+         'patterns': [r'\b(?:MVS|OS\s*/\s*(?:390|VS[12]?)|z/OS|JES[23]|TSO/E)\b']},
+        {'label': 'VM, VM/ESA and z/VM',
+         'patterns': [r'\b(?:VM(?:/SP|/ESA|/XA|/370)?|z/VM|Virtual\s+Machine(?:/Enterprise)?\s+Systems?\s+Architecture)\b']},
+        {'label': 'DOS/VS, VSE and z/VSE',
+         'patterns': [r'\b(?:DOS/(?:VS|VSE)|VSE(?:/ESA|/SP)?|z/VSE)\b']},
+        {'label': 'RS/6000, AIX and Power Systems',
+         'patterns': [r'\b(?:RS\s*/\s*6000|AIX|POWER Systems|pSeries|System\s+p)\b']},
+        {'label': 'IBM PC, PS/1, PS/2 and PC DOS',
+         'patterns': [r'\b(?:IBM\s+PC|PC\s+DOS|PS\s*/\s*[12]|Personal System/2|Personal Computer(?:/AT|/XT)?|ThinkPad)\b']},
+        {'label': 'OS/2', 'patterns': [r'\bOS\s*/\s*2\b']},
+        {'label': 'CICS', 'patterns': [r'\bCICS\b']},
+        {'label': 'IMS', 'patterns': [r'\bIMS\b|\bInformation Management System\b']},
+        {'label': 'Db2 and SQL', 'patterns': [r'\b(?:DB2|DataBase\s+2|SQL(?:/400|/DS)?|QMF)\b']},
+        {'label': 'SNA, APPN and networking',
+         'patterns': [r'\b(?:SNA|APPN|APPC|VTAM|Token[- ]Ring|TCP/IP|SDLC|X\.25|Communications Server|Personal Communications|NetView)\b']},
+        {'label': 'Storage, tape and DFSMS',
+         'patterns': [r'\b(?:DFSMS\w*|Magstar|Tape|Disk Storage|Storage Server|DASD|Optical Library|Storage Manager)\b']},
+        {'label': 'Printing and AFP',
+         'patterns': [r'\b(?:AFP|Advanced Function Presentation|Infoprint|Printers?|Print Services Facility)\b']},
+        {'label': 'Programming languages and tools',
+         'patterns': [r'\b(?:COBOL|RPG(?:\s*(?:II|III|IV))?|PL/I|FORTRAN|Assembler|REXX|C\+\+|Java|Compiler|Programming Language)\b']},
+    ],
+}
+
+
 CSS = '''
-.manual-nav{color:#fff;font-weight:650}.manual-controls label{display:block;font-weight:650;font-size:.9rem;margin-bottom:.4rem}.manual-controls input,.manual-controls select{padding:.65rem;border:1px solid var(--line);border-radius:7px;width:100%;font:inherit;color:var(--text);background:#fff}.manual-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem;margin-top:1rem}.manual-results{margin-top:1rem}.manual-result{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border-bottom:1px solid var(--line)}.manual-result h3{font-size:1rem;margin:0 0 .35rem}.manual-description{margin:.4rem 0 0;font-size:.9rem}.manual-links{display:flex;flex-wrap:wrap;gap:.4rem;flex-shrink:0}.manual-pagination{display:flex;justify-content:center;align-items:center;gap:1rem;margin:1rem 0}.manual-pagination button:disabled{opacity:.45;cursor:default}@media(max-width:760px){.manual-result{align-items:flex-start;flex-direction:column}.manual-nav{font-size:.85rem}}
+.manual-nav{color:#fff;font-weight:650}.manual-controls label{display:block;font-weight:650;font-size:.9rem;margin-bottom:.4rem}.manual-controls input,.manual-controls select{padding:.65rem;border:1px solid var(--line);border-radius:7px;width:100%;font:inherit;color:var(--text);background:#fff}.manual-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem;margin-top:1rem}.manual-results{margin-top:1rem}.manual-result{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border-bottom:1px solid var(--line)}.manual-result h3{font-size:1rem;margin:0 0 .35rem}.manual-families{margin-top:.3rem}.manual-description{margin:.4rem 0 0;font-size:.9rem}.manual-links{display:flex;flex-wrap:wrap;gap:.4rem;flex-shrink:0}.manual-pagination{display:flex;justify-content:center;align-items:center;gap:1rem;margin:1rem 0}.manual-pagination button:disabled{opacity:.45;cursor:default}@media(max-width:760px){.manual-result{align-items:flex-start;flex-direction:column}.manual-nav{font-size:.85rem}}
 :root{--bg:#f4f6f8;--panel:#fff;--text:#1f2933;--muted:#657789;--line:#d9e1e7;--accent:#315d80;--soft:#eaf2f7;--good:#22734a;--warn:#9a6500;--shadow:0 2px 9px rgba(30,50,70,.08)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 header{background:#172d3e;color:#fff;padding:1rem 1.4rem}.head{max-width:1500px;margin:auto;display:flex;align-items:center;gap:1rem}.brand{font-weight:750;color:#fff}.search{margin-left:auto;min-width:min(520px,48vw);position:relative}.search input{width:100%;padding:.65rem .8rem;border:0;border-radius:8px}.results{display:none;position:absolute;right:0;top:44px;width:min(700px,92vw);max-height:65vh;overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:9px;box-shadow:0 9px 30px rgba(0,0,0,.2);z-index:20}.hit{padding:.7rem;border-bottom:1px solid #edf0f2}.hit small{display:block;color:var(--muted);margin-top:.2rem}
@@ -91,15 +157,31 @@ document.addEventListener('DOMContentLoaded',()=>{const q=document.getElementByI
 MANUAL_JS = r'''
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.MANUAL_INDEX || [], $ = id => document.getElementById(id);
-  const query = $('manual-query'), series = $('manual-series'), year = $('manual-year'), format = $('manual-format');
+  const query = $('manual-query'), series = $('manual-series'), family = $('manual-family'), year = $('manual-year'), format = $('manual-format');
   const pageSize = 50;
   let page = 0, matches = [];
   const node = (tag, text, cls) => { const e = document.createElement(tag); if(text !== undefined) e.textContent=text; if(cls) e.className=cls; return e; };
-  const addOptions = (select, values) => [...new Set(values.filter(Boolean))].sort().forEach(v => {
-    const o = node('option', v); o.value=v; select.append(o);
-  });
-  addOptions(series,data.map(x=>x.series)); addOptions(year,data.map(x=>x.year));
-  const haystacks = data.map(x=>[x.publication,x.title,x.year,x.description,x.series].join(' ').toLowerCase());
+  const seriesInfo=new Map(), familyCounts=new Map(), yearCounts=new Map();
+  let unclassified=0;
+  for(const x of data){
+    const item=seriesInfo.get(x.series)||{label:x.series_label||'',count:0};
+    item.count++; seriesInfo.set(x.series,item);
+    const families=x.product_families||[];
+    if(!families.length) unclassified++;
+    for(const f of families) familyCounts.set(f,(familyCounts.get(f)||0)+1);
+    if(x.year) yearCounts.set(x.year,(yearCounts.get(x.year)||0)+1);
+  }
+  function option(select,value,label,count){
+    const o=node('option',label+' ('+count.toLocaleString()+')');o.value=value;select.append(o);
+  }
+  for(const [code,info] of [...seriesInfo.entries()].sort((a,b)=>a[0].localeCompare(b[0])))
+    if(code) option(series,code,info.label?code+' — '+info.label:code,info.count);
+  for(const [label,count] of [...familyCounts.entries()].sort((a,b)=>a[0].localeCompare(b[0])))
+    option(family,label,label,count);
+  if(unclassified) option(family,'__unclassified__','Unclassified',unclassified);
+  for(const [value,count] of [...yearCounts.entries()].sort((a,b)=>a[0].localeCompare(b[0])))
+    option(year,value,value,count);
+  const haystacks=data.map(x=>[x.publication,x.title,x.year,x.description,x.series,x.series_label,...(x.product_families||[])].join(' ').toLowerCase());
   function render() {
     const results = $('manual-results'); results.replaceChildren();
     for (const item of matches.slice(page*pageSize,(page+1)*pageSize)) {
@@ -109,7 +191,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const heading = node('h3'); const titleLink = node('a',item.title);
       titleLink.href = preferred.href; titleLink.target='_blank'; titleLink.rel='noopener';
       heading.append(titleLink); info.append(heading);
-      info.append(node('div',[item.publication,item.year,item.series].filter(Boolean).join(' · '),'meta'));
+      info.append(node('div',[item.publication,item.year,item.series_label?item.series+' — '+item.series_label:item.series].filter(Boolean).join(' · '),'meta'));
+      if(item.product_families?.length) info.append(node('div',item.product_families.join(' · '),'meta manual-families'));
       if(item.description) info.append(node('p',item.description,'manual-description'));
       const links = node('div',undefined,'manual-links');
       const available = [['Original PDF',item.original],['Converted PDF',item.converted]];
@@ -130,6 +213,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const tokens=query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     matches=data.filter((x,i)=>{
       if(series.value && x.series!==series.value || year.value && x.year!==year.value) return false;
+      const families=x.product_families||[];
+      if(family.value && (family.value==='__unclassified__' ? families.length>0 : !families.includes(family.value))) return false;
       const o=x.original.length>0,c=x.converted.length>0,f=format.value;
       if(f==='original'&&!o||f==='converted'&&!c||f==='both'&&!(o&&c)||f==='converted-only'&&(!c||o)) return false;
       return tokens.every(t=>haystacks[i].includes(t));
@@ -137,7 +222,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   query.value=new URLSearchParams(location.search).get('q')||'';
   query.addEventListener('input',filter);
-  [series,year,format].forEach(x=>x.addEventListener('change',filter));
+  [series,family,year,format].forEach(x=>x.addEventListener('change',filter));
   $('manual-prev').addEventListener('click',()=>{page--;render();});
   $('manual-next').addEventListener('click',()=>{page++;render();});
   filter();
@@ -360,6 +445,38 @@ class Builder:
             'provenance': prov,
         }
 
+    def manual_categories(self):
+        path = self.manual_root / 'manual_categories.json'
+        if not path.exists():
+            try:
+                with path.open('x', encoding='utf-8') as f:
+                    json.dump(DEFAULT_MANUAL_CATEGORIES, f, ensure_ascii=False, indent=2)
+                    f.write('\n')
+            except FileExistsError:
+                pass
+        cfg = json.loads(path.read_text(encoding='utf-8'))
+        labels = cfg.get('series_labels', {})
+        families = cfg.get('product_families', [])
+        if not isinstance(labels, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in labels.items()):
+            raise ValueError('manual_categories.json: series_labels must map codes to labels')
+        if not isinstance(families, list):
+            raise ValueError('manual_categories.json: product_families must be a list')
+        compiled = []
+        seen = set()
+        for f in families:
+            label = f['label']
+            if not isinstance(label, str) or not label.strip() or label in seen:
+                raise ValueError('manual_categories.json: product family labels must be unique, nonempty strings')
+            seen.add(label)
+            patterns = f.get('patterns', [])
+            series = f.get('series', [])
+            if not isinstance(patterns, list) or not all(isinstance(v, str) for v in patterns):
+                raise ValueError('manual_categories.json: patterns must be a list of regex strings')
+            if not isinstance(series, list) or not all(isinstance(v, str) for v in series):
+                raise ValueError('manual_categories.json: series must be a list of strings')
+            compiled.append((label, set(series), [re.compile(v, re.I) for v in patterns]))
+        return labels, compiled
+
     def load_manuals(self):
         """Read the generated IBM index, not the source directories or PDFs."""
         self.manuals = []
@@ -374,6 +491,7 @@ class Builder:
         if not index.is_file():
             return
         self.manual_root = index.parent.parent
+        labels, families = self.manual_categories()
         # Only publish PDFs explicitly listed in the index, never arbitrary files.
         def paths(row, key, folder):
             result = []
@@ -409,8 +527,13 @@ class Builder:
                 original = paths(row, 'original_paths', 'Original')
                 converted = paths(row, 'converted_paths', 'Converted/pdf')
                 if original or converted:
+                    haystack = row['title'] + ' ' + row['description']
+                    family_labels = [label for label, series, patterns in families
+                                     if row['series'] in series or any(p.search(haystack) for p in patterns)]
                     self.manuals.append({k: row[k] for k in ('publication', 'title', 'year', 'description', 'series')}
-                                        | {'original': original, 'converted': converted})
+                                        | {'original': original, 'converted': converted,
+                                           'series_label': labels.get(row['series'], ''),
+                                           'product_families': family_labels})
 
     def is_manual_source(self, path):
         return self.manual_root is not None and path.is_relative_to(self.manual_root)
@@ -431,10 +554,12 @@ class Builder:
   <input id="manual-query" type="search" placeholder="e.g. SC41, OS/400, token ring">
   <div class="manual-filters">
     <label>Series <select id="manual-series"><option value="">All series</option></select></label>
+    <label>Product family <select id="manual-family"><option value="">All product families</option></select></label>
     <label>Year <select id="manual-year"><option value="">All years</option></select></label>
     <label>PDF availability <select id="manual-format"><option value="">All manuals</option><option value="original">Original available</option><option value="converted">Converted available</option><option value="both">Both versions</option><option value="converted-only">Converted only</option></select></label>
   </div>
   <p class="meta" id="manual-count" aria-live="polite"></p>
+  <p class="meta">Series descriptions are collection-oriented. Product families are inferred from publication metadata and may overlap.</p>
 </div>
 <div id="manual-results" class="list manual-results"></div>
 <div class="manual-pagination"><button id="manual-prev">Previous</button><span id="manual-page"></span><button id="manual-next">Next</button></div>
@@ -696,6 +821,8 @@ class Builder:
             })
         writej(self.out / 'assets/catalog-index.json', idx)
         (self.out / 'assets/catalog-index.js').write_text('window.CATALOG_INDEX = ' + json.dumps(idx, ensure_ascii=False) + ';\n', encoding='utf-8')
+        # Written last: the startup helper may reuse a completed build.
+        writej(self.out / 'assets/build-state.json', {'version': VERSION, 'manual_files': sorted(self.manual_files)})
         return {
             'files': sum(not x['is_dir'] for x in self.items),
             'folders': sum(x['is_dir'] for x in self.items),
@@ -709,10 +836,19 @@ LOCK = threading.Lock()
 
 
 class Server:
-    def __init__(self, root, host, port):
+    def __init__(self, root, host, port, no_build=False):
         self.root = Path(root).resolve()
         self.b = Builder(self.root)
-        self.b.build()
+        if no_build:
+            state = readj(self.b.out / 'assets/build-state.json', {})
+            if state.get('version') != VERSION or not (self.b.out / 'index.html').is_file():
+                raise ValueError('No completed compatible catalog build; run build first')
+            paths = state.get('manual_files')
+            if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+                raise ValueError('Invalid catalog build state; run build first')
+            self.b.manual_files = set(paths)
+        else:
+            self.b.build()
         self.out = self.b.out.resolve()
         self.sections = [s['path'] for s in self.b.cfg.get('sections', [])]
         self.host = host
@@ -833,6 +969,7 @@ def main():
     p.add_argument('root', type=Path)
     p.add_argument('--host', default='127.0.0.1')
     p.add_argument('--port', type=int, default=8080)
+    p.add_argument('--no-build', action='store_true', help='Serve the previously completed catalog without rebuilding')
     a = ap.parse_args()
     if a.cmd == 'init':
         init(a.root)
@@ -840,7 +977,7 @@ def main():
         print(json.dumps(Builder(a.root).build(), indent=2))
         print('Open:', Builder(a.root).out / 'index.html')
     else:
-        Server(a.root, a.host, a.port).serve()
+        Server(a.root, a.host, a.port, no_build=a.no_build).serve()
 
 
 if __name__ == '__main__':
