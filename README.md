@@ -6,7 +6,39 @@ The navigator scans configured collection directories, generates browsable folde
 
 ## Current version
 
-The current working version is **v1.2.0**.
+The current working version is **v1.3.0**.
+
+### Indexed IBM manuals
+
+The navigator automatically enables a dedicated Manuals section when
+`Manuals/IBM/Browse/index.csv` exists under the collection root. The generated
+CSV comes from the separate browse-tree builder; it lists publication metadata
+and JSON arrays of original and converted PDF paths relative to the IBM
+manuals directory.
+
+The manuals page searches publication number, title, description, year, and
+series, filters by PDF availability, and displays 50 results per page. It
+prefers an original PDF when available but exposes both versions. The
+collection-wide search includes a link to run the same query against the
+manuals index. No per-manual HTML pages or thumbnails are generated.
+
+To point at a different index, set `manuals_index` (collection-relative) in
+`collection_catalog.json`. Set it to `false` to disable the section. The
+expected index location is a subdirectory of the IBM manuals root, with
+`Original/` and `Converted/pdf/` in that root. Rebuild the navigator after
+refreshing the CSV. Existing collection metadata and configuration are
+preserved.
+
+The server serves only the indexed manual PDFs through this dedicated section,
+and streams file contents rather than loading whole PDFs into memory. As
+with the rest of the navigator, use the server only on a trusted LAN.
+Search covers catalog metadata, not the entire text of every PDF.
+
+Run regression tests with:
+
+```bash
+python3 -m unittest -v test_manuals
+```
 
 ### Download Butler provenance integration
 
