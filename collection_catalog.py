@@ -124,6 +124,7 @@ DEFAULT_MANUAL_CATEGORIES = {
 
 
 CSS = '''
+.manual-filter{min-width:0}.manual-filter>span{display:block;font-weight:650;font-size:.9rem;margin-bottom:.4rem}.manual-filter details{position:relative}.manual-choice-summary{min-height:2.5rem;cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:.65rem;background:#fff;overflow-wrap:anywhere}.manual-choice-summary::marker{color:var(--accent)}.manual-choice-popup{position:absolute;z-index:12;min-width:100%;width:min(430px,calc(100vw - 3rem));padding:.65rem;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(30,50,70,.17)}.manual-filter:last-child .manual-choice-popup{right:0}.manual-choice-list{max-height:17rem;overflow-y:auto;margin:.4rem 0}.manual-controls .manual-choice-item{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.55rem;margin:0;padding:.5rem .3rem;font-weight:400;cursor:pointer;border-bottom:1px solid #edf0f2}.manual-controls .manual-choice-item[hidden]{display:none}.manual-controls .manual-choice-item input{width:auto;margin:0;accent-color:var(--accent)}.manual-choice-item small{color:var(--muted);font-variant-numeric:tabular-nums}.manual-choice-item:hover{background:var(--soft)}.manual-choice-actions,.manual-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.5rem}.manual-choice-actions button,.manual-filter-actions button{white-space:nowrap}.manual-choice-actions button:last-child{color:#fff;background:var(--accent)}@media(max-width:900px){.manual-choice-popup{position:relative;width:100%}.manual-filter-actions{align-items:flex-start;flex-wrap:wrap}}
 .manual-nav{color:#fff;font-weight:650}.manual-controls label{display:block;font-weight:650;font-size:.9rem;margin-bottom:.4rem}.manual-controls input,.manual-controls select{padding:.65rem;border:1px solid var(--line);border-radius:7px;width:100%;font:inherit;color:var(--text);background:#fff}.manual-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem;margin-top:1rem}.manual-results{margin-top:1rem}.manual-result{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border-bottom:1px solid var(--line)}.manual-result h3{font-size:1rem;margin:0 0 .35rem}.manual-families{margin-top:.3rem}.manual-description{margin:.4rem 0 0;font-size:.9rem}.manual-links{display:flex;flex-wrap:wrap;gap:.4rem;flex-shrink:0}.manual-pagination{display:flex;justify-content:center;align-items:center;gap:1rem;margin:1rem 0}.manual-pagination button:disabled{opacity:.45;cursor:default}@media(max-width:760px){.manual-result{align-items:flex-start;flex-direction:column}.manual-nav{font-size:.85rem}}
 :root{--bg:#f4f6f8;--panel:#fff;--text:#1f2933;--muted:#657789;--line:#d9e1e7;--accent:#315d80;--soft:#eaf2f7;--good:#22734a;--warn:#9a6500;--shadow:0 2px 9px rgba(30,50,70,.08)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
@@ -157,30 +158,81 @@ document.addEventListener('DOMContentLoaded',()=>{const q=document.getElementByI
 MANUAL_JS = r'''
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.MANUAL_INDEX || [], $ = id => document.getElementById(id);
-  const query = $('manual-query'), series = $('manual-series'), family = $('manual-family'), year = $('manual-year'), format = $('manual-format');
+  const query = $('manual-query');
   const pageSize = 50;
   let page = 0, matches = [];
   const node = (tag, text, cls) => { const e = document.createElement(tag); if(text !== undefined) e.textContent=text; if(cls) e.className=cls; return e; };
   const seriesInfo=new Map(), familyCounts=new Map(), yearCounts=new Map();
-  let unclassified=0;
+  let unclassified=0, unknownYear=0;
+  const formatCounts={original:0,converted:0,both:0,'original-only':0,'converted-only':0};
+  const availability=(x,f)=>{const o=x.original.length>0,c=x.converted.length>0;return ({original:o,converted:c,both:o&&c,'original-only':o&&!c,'converted-only':c&&!o})[f]||false;};
   for(const x of data){
     const item=seriesInfo.get(x.series)||{label:x.series_label||'',count:0};
     item.count++; seriesInfo.set(x.series,item);
     const families=x.product_families||[];
     if(!families.length) unclassified++;
     for(const f of families) familyCounts.set(f,(familyCounts.get(f)||0)+1);
-    if(x.year) yearCounts.set(x.year,(yearCounts.get(x.year)||0)+1);
+    if(x.year) yearCounts.set(x.year,(yearCounts.get(x.year)||0)+1); else unknownYear++;
+    for(const f of Object.keys(formatCounts)) if(availability(x,f)) formatCounts[f]++;
   }
-  function option(select,value,label,count){
-    const o=node('option',label+' ('+count.toLocaleString()+')');o.value=value;select.append(o);
+  // Reusable native disclosure with checkboxes; no Ctrl/Command click needed.
+  const filters=[];
+  function multiselect(id,allLabel,options){
+    const details=$(id), chosen=new Set(), optionRows=[];
+    const summary=node('summary',allLabel,'manual-choice-summary');
+    const popup=node('div',undefined,'manual-choice-popup');
+    const actions=node('div',undefined,'manual-choice-actions');
+    const clear=node('button','Clear selection'); clear.type='button';
+    const done=node('button','Done'); done.type='button';
+    actions.append(clear,done);
+    const search=node('input'); search.type='search'; search.placeholder='Find an option…';
+    search.setAttribute('aria-label','Find '+allLabel.toLowerCase());
+    if(options.length>12) popup.append(search);
+    const list=node('div',undefined,'manual-choice-list'); popup.append(list,actions);
+    function updateSummary(){
+      summary.textContent=chosen.size===0?allLabel:chosen.size===1?
+        options.find(o=>chosen.has(o.value)).label:chosen.size+' selected';
+      summary.title=chosen.size?options.filter(o=>chosen.has(o.value)).map(o=>o.label).join(', '):allLabel;
+    }
+    for(const o of options){
+      const label=node('label',undefined,'manual-choice-item'), check=node('input');
+      check.type='checkbox'; check.value=o.value;
+      label.append(check,node('span',o.label),node('small',o.count.toLocaleString()));
+      list.append(label); optionRows.push({label,check});
+      check.addEventListener('change',()=>{
+        if(check.checked) chosen.add(o.value); else chosen.delete(o.value);
+        updateSummary(); filter();
+      });
+    }
+    search.addEventListener('input',()=>{
+      const term=search.value.trim().toLowerCase();
+      for(const r of optionRows) r.label.hidden=!r.label.textContent.toLowerCase().includes(term);
+    });
+    function reset(){chosen.clear();for(const r of optionRows)r.check.checked=false;updateSummary();}
+    clear.addEventListener('click',()=>{reset();filter();});
+    done.addEventListener('click',()=>{details.open=false;summary.focus();});
+    details.append(summary,popup); filters.push({details,reset});
+    details.addEventListener('toggle',()=>{
+      if(details.open) for(const f of filters) if(f.details!==details)f.details.open=false;
+    });
+    return chosen;
   }
-  for(const [code,info] of [...seriesInfo.entries()].sort((a,b)=>a[0].localeCompare(b[0])))
-    if(code) option(series,code,info.label?code+' — '+info.label:code,info.count);
-  for(const [label,count] of [...familyCounts.entries()].sort((a,b)=>a[0].localeCompare(b[0])))
-    option(family,label,label,count);
-  if(unclassified) option(family,'__unclassified__','Unclassified',unclassified);
-  for(const [value,count] of [...yearCounts.entries()].sort((a,b)=>a[0].localeCompare(b[0])))
-    option(year,value,value,count);
+  const toOption=(value,label,count)=>({value,label,count});
+  const series=multiselect('manual-series','All series',[...seriesInfo.entries()].sort((a,b)=>a[0].localeCompare(b[0]))
+    .filter(([code])=>code).map(([code,info])=>toOption(code,info.label?code+' — '+info.label:code,info.count)));
+  const familyOptions=[...familyCounts.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([label,count])=>toOption(label,label,count));
+  if(unclassified) familyOptions.push(toOption('__unclassified__','Unclassified',unclassified));
+  const family=multiselect('manual-family','All product families',familyOptions);
+  const yearOptions=[...yearCounts.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([value,count])=>toOption(value,value,count));
+  if(unknownYear) yearOptions.push(toOption('__unknown__','Unknown year',unknownYear));
+  const year=multiselect('manual-year','All years',yearOptions);
+  const format=multiselect('manual-format','All manuals',[
+    ['original','Original available'],['converted','Converted available'],['both','Both versions'],
+    ['original-only','Original only'],['converted-only','Converted only']
+  ].map(([value,label])=>toOption(value,label,formatCounts[value])));
+  document.addEventListener('click',event=>{for(const f of filters)if(!f.details.contains(event.target))f.details.open=false;});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')for(const f of filters)if(f.details.open){f.details.open=false;f.details.querySelector('summary').focus();}});
+  $('manual-clear-filters').addEventListener('click',()=>{for(const f of filters){f.reset();f.details.open=false;}filter();});
   const haystacks=data.map(x=>[x.publication,x.title,x.year,x.description,x.series,x.series_label,...(x.product_families||[])].join(' ').toLowerCase());
   function render() {
     const results = $('manual-results'); results.replaceChildren();
@@ -212,17 +264,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function filter() {
     const tokens=query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     matches=data.filter((x,i)=>{
-      if(series.value && x.series!==series.value || year.value && x.year!==year.value) return false;
+      if(series.size&&!series.has(x.series)||year.size&&!year.has(x.year||'__unknown__'))return false;
       const families=x.product_families||[];
-      if(family.value && (family.value==='__unclassified__' ? families.length>0 : !families.includes(family.value))) return false;
-      const o=x.original.length>0,c=x.converted.length>0,f=format.value;
-      if(f==='original'&&!o||f==='converted'&&!c||f==='both'&&!(o&&c)||f==='converted-only'&&(!c||o)) return false;
+      if(family.size&&!families.some(v=>family.has(v))&&!(family.has('__unclassified__')&&!families.length))return false;
+      if(format.size&&![...format].some(v=>availability(x,v)))return false;
       return tokens.every(t=>haystacks[i].includes(t));
     }); page=0; render();
   }
   query.value=new URLSearchParams(location.search).get('q')||'';
   query.addEventListener('input',filter);
-  [series,family,year,format].forEach(x=>x.addEventListener('change',filter));
   $('manual-prev').addEventListener('click',()=>{page--;render();});
   $('manual-next').addEventListener('click',()=>{page++;render();});
   filter();
@@ -553,11 +603,12 @@ class Builder:
   <label for="manual-query">Search titles, publication numbers, and descriptions</label>
   <input id="manual-query" type="search" placeholder="e.g. SC41, OS/400, token ring">
   <div class="manual-filters">
-    <label>Series <select id="manual-series"><option value="">All series</option></select></label>
-    <label>Product family <select id="manual-family"><option value="">All product families</option></select></label>
-    <label>Year <select id="manual-year"><option value="">All years</option></select></label>
-    <label>PDF availability <select id="manual-format"><option value="">All manuals</option><option value="original">Original available</option><option value="converted">Converted available</option><option value="both">Both versions</option><option value="converted-only">Converted only</option></select></label>
+    <div class="manual-filter"><span id="manual-series-label">Series</span><details aria-labelledby="manual-series-label" id="manual-series"></details></div>
+    <div class="manual-filter"><span id="manual-family-label">Product family</span><details aria-labelledby="manual-family-label" id="manual-family"></details></div>
+    <div class="manual-filter"><span id="manual-year-label">Year</span><details aria-labelledby="manual-year-label" id="manual-year"></details></div>
+    <div class="manual-filter"><span id="manual-format-label">PDF availability</span><details aria-labelledby="manual-format-label" id="manual-format"></details></div>
   </div>
+  <div class="manual-filter-actions"><span class="meta">Matching any selected value within each filter, and all active filters together.</span><button type="button" id="manual-clear-filters">Clear filters</button></div>
   <p class="meta" id="manual-count" aria-live="polite"></p>
   <p class="meta">Series descriptions are collection-oriented. Product families are inferred from publication metadata and may overlap.</p>
 </div>
