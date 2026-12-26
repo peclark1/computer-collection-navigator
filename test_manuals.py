@@ -51,6 +51,10 @@ class ManualCatalogTests(unittest.TestCase):
         self.assertTrue((b.out/'items/Netronics/readme.txt/index.html').is_file())
         self.assertFalse((b.out/'items/Manuals').exists())
         self.assertIn('manuals/index.html', (b.out/'index.html').read_text())
+        manual_page = (b.out/'manuals/index.html').read_text()
+        for field in ('series','year','family','format'):
+            self.assertIn(f'id="manual-{field}"', manual_page)
+        self.assertIn('manual-clear-filters', manual_page)
         index = (b.out/'assets/manuals-index.js').read_text()
         self.assertIn('%231%20%26%20100%25.pdf', index)
         self.assertIn('Example <book>', index)
