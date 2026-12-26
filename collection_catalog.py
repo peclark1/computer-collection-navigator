@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import html
 import json
@@ -18,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 CONFIG = 'collection_catalog.json'
 DEFAULT_OUT = 'Collection_Catalog'
 META_REL = Path('metadata/catalog_metadata.json')
@@ -49,6 +50,7 @@ DEFAULT_CFG = {
         'title': 'Netronics',
         'description': 'COSMAC/1802 systems, documentation, software, restoration material, and reference photographs.',
     }],
+    'manuals_index': 'Manuals/IBM/Browse/index.csv',
     'thumbnail_size': 360,
     'pdf_previews': True,
     'image_thumbnails': True,
@@ -56,6 +58,7 @@ DEFAULT_CFG = {
 DEFAULT_META = {'_schema': 1, 'entries': {}}
 
 CSS = '''
+.manual-nav{color:#fff;font-weight:650}.manual-controls label{display:block;font-weight:650;font-size:.9rem;margin-bottom:.4rem}.manual-controls input,.manual-controls select{padding:.65rem;border:1px solid var(--line);border-radius:7px;width:100%;font:inherit;color:var(--text);background:#fff}.manual-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem;margin-top:1rem}.manual-results{margin-top:1rem}.manual-result{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border-bottom:1px solid var(--line)}.manual-result h3{font-size:1rem;margin:0 0 .35rem}.manual-description{margin:.4rem 0 0;font-size:.9rem}.manual-links{display:flex;flex-wrap:wrap;gap:.4rem;flex-shrink:0}.manual-pagination{display:flex;justify-content:center;align-items:center;gap:1rem;margin:1rem 0}.manual-pagination button:disabled{opacity:.45;cursor:default}@media(max-width:760px){.manual-result{align-items:flex-start;flex-direction:column}.manual-nav{font-size:.85rem}}
 :root{--bg:#f4f6f8;--panel:#fff;--text:#1f2933;--muted:#657789;--line:#d9e1e7;--accent:#315d80;--soft:#eaf2f7;--good:#22734a;--warn:#9a6500;--shadow:0 2px 9px rgba(30,50,70,.08)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 header{background:#172d3e;color:#fff;padding:1rem 1.4rem}.head{max-width:1500px;margin:auto;display:flex;align-items:center;gap:1rem}.brand{font-weight:750;color:#fff}.search{margin-left:auto;min-width:min(520px,48vw);position:relative}.search input{width:100%;padding:.65rem .8rem;border:0;border-radius:8px}.results{display:none;position:absolute;right:0;top:44px;width:min(700px,92vw);max-height:65vh;overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:9px;box-shadow:0 9px 30px rgba(0,0,0,.2);z-index:20}.hit{padding:.7rem;border-bottom:1px solid #edf0f2}.hit small{display:block;color:var(--muted);margin-top:.2rem}
@@ -71,7 +74,7 @@ main{max-width:1500px;margin:auto;padding:1.25rem}.crumbs{font-size:.9rem;color:
 JS = r'''
 let IDX=null,LIGHTBOX_ITEMS=[],LIGHTBOX_INDEX=-1;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 async function loadIdx(){if(IDX)return IDX;if(window.CATALOG_INDEX){IDX=window.CATALOG_INDEX;return IDX}const r=document.documentElement.dataset.root||'.';IDX=await(await fetch(r+'/assets/catalog-index.json')).json();return IDX}
-async function search(q){const box=document.getElementById('results');q=q.trim().toLowerCase();if(q.length<2){box.style.display='none';return}const toks=q.split(/\s+/),idx=await loadIdx(),root=document.documentElement.dataset.root||'.';const hits=idx.filter(x=>{const h=(x.title+' '+x.path+' '+(x.description||'')+' '+(x.tags||[]).join(' ')+' '+JSON.stringify(x.provenance||{})).toLowerCase();return toks.every(t=>h.includes(t))}).slice(0,80);box.innerHTML=hits.length?hits.map(x=>{if(x.kind==='folder')return `<div class="hit"><a href="${esc(root+'/'+x.catalog_href)}"><b>${esc(x.title)}</b></a><small>${esc(x.path)}</small>${x.description?`<small>${esc(x.description)}</small>`:''}</div>`;const primary=x.kind==='image'?'#':root+'/'+x.original_href;const attrs=x.kind==='image'?`onclick="openSearchImage('${String(x.path).replace(/'/g,"\\'")}');return false"`:'target="_blank" rel="noopener"';const source=(x.provenance?.section_title||x.provenance?.source_page_title||'');return `<div class="hit"><a href="${esc(primary)}" ${attrs}><b>${esc(x.title)}</b></a> · <a href="${esc(root+'/'+x.catalog_href)}">Details</a><small>${esc(x.path)}</small>${x.description?`<small>${esc(x.description)}</small>`:''}${source?`<small>Source: ${esc(source)}</small>`:''}</div>`}).join(''):'<div class="hit">No matches.</div>';box.style.display='block'}
+async function search(q){const box=document.getElementById('results');q=q.trim().toLowerCase();if(q.length<2){box.style.display='none';return}const toks=q.split(/\s+/),idx=await loadIdx(),root=document.documentElement.dataset.root||'.';const hits=idx.filter(x=>{const h=(x.title+' '+x.path+' '+(x.description||'')+' '+(x.tags||[]).join(' ')+' '+JSON.stringify(x.provenance||{})).toLowerCase();return toks.every(t=>h.includes(t))}).slice(0,80);box.innerHTML=hits.length?hits.map(x=>{if(x.kind==='folder')return `<div class="hit"><a href="${esc(root+'/'+x.catalog_href)}"><b>${esc(x.title)}</b></a><small>${esc(x.path)}</small>${x.description?`<small>${esc(x.description)}</small>`:''}</div>`;const primary=x.kind==='image'?'#':root+'/'+x.original_href;const attrs=x.kind==='image'?`onclick="openSearchImage('${String(x.path).replace(/'/g,"\\'")}');return false"`:'target="_blank" rel="noopener"';const source=(x.provenance?.section_title||x.provenance?.source_page_title||'');return `<div class="hit"><a href="${esc(primary)}" ${attrs}><b>${esc(x.title)}</b></a> · <a href="${esc(root+'/'+x.catalog_href)}">Details</a><small>${esc(x.path)}</small>${x.description?`<small>${esc(x.description)}</small>`:''}${source?`<small>Source: ${esc(source)}</small>`:''}</div>`}).join(''):'<div class="hit">No matches.</div>';const nav=document.querySelector('.manual-nav');if(nav){const hit=document.createElement('div');hit.className='hit';const link=document.createElement('a');link.textContent='Search IBM manuals for “'+q+'”';link.href=nav.href+'?q='+encodeURIComponent(q);hit.append(link);box.prepend(hit)}box.style.display='block'}
 async function editor(){try{const r=await fetch('/api/status',{cache:'no-store'});if(r.ok&&(await r.json()).editor)document.querySelectorAll('.editor').forEach(x=>x.style.display='block')}catch(e){}}
 async function saveMeta(ev){ev.preventDefault();const f=ev.target,p={path:f.dataset.path};for(const x of f.elements){if(!x.name)continue;p[x.name]=x.value}p.tags=(p.tags||'').split(',').map(x=>x.trim()).filter(Boolean);const s=document.getElementById('save-status');s.textContent='Saving…';const r=await fetch('/api/metadata',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)}),j=await r.json();if(!r.ok){s.textContent='Error: '+(j.error||r.status);return false}s.textContent='Saved. Reloading…';setTimeout(()=>location.reload(),250);return false}
 function collectLightbox(){const seen=new Set();LIGHTBOX_ITEMS=[];for(const x of document.querySelectorAll('[data-lightbox="gallery"]')){const key=x.dataset.details;if(seen.has(key))continue;seen.add(key);LIGHTBOX_ITEMS.push({src:x.dataset.src,original:x.dataset.original,details:x.dataset.details,title:x.dataset.title||''})}}
@@ -82,6 +85,63 @@ async function openSearchImage(path){const idx=await loadIdx(),root=document.doc
 function lightboxStep(d){showLightbox(LIGHTBOX_INDEX+d)}function closeLightbox(){const lb=document.getElementById('catalog-lightbox');if(lb)lb.classList.remove('open');document.body.style.overflow='';const im=document.getElementById('lightbox-image');if(im)im.src=''}
 document.addEventListener('keydown',e=>{const lb=document.getElementById('catalog-lightbox');if(!lb||!lb.classList.contains('open'))return;if(e.key==='Escape')closeLightbox();else if(e.key==='ArrowLeft')lightboxStep(-1);else if(e.key==='ArrowRight')lightboxStep(1)});
 document.addEventListener('DOMContentLoaded',()=>{const q=document.getElementById('q');if(q)q.addEventListener('input',()=>search(q.value));collectLightbox();editor()});
+'''
+
+
+MANUAL_JS = r'''
+document.addEventListener('DOMContentLoaded', () => {
+  const data = window.MANUAL_INDEX || [], $ = id => document.getElementById(id);
+  const query = $('manual-query'), series = $('manual-series'), year = $('manual-year'), format = $('manual-format');
+  const pageSize = 50;
+  let page = 0, matches = [];
+  const node = (tag, text, cls) => { const e = document.createElement(tag); if(text !== undefined) e.textContent=text; if(cls) e.className=cls; return e; };
+  const addOptions = (select, values) => [...new Set(values.filter(Boolean))].sort().forEach(v => {
+    const o = node('option', v); o.value=v; select.append(o);
+  });
+  addOptions(series,data.map(x=>x.series)); addOptions(year,data.map(x=>x.year));
+  const haystacks = data.map(x=>[x.publication,x.title,x.year,x.description,x.series].join(' ').toLowerCase());
+  function render() {
+    const results = $('manual-results'); results.replaceChildren();
+    for (const item of matches.slice(page*pageSize,(page+1)*pageSize)) {
+      const row = node('article',undefined,'manual-result');
+      const info = node('div');
+      const preferred = item.original[0] || item.converted[0];
+      const heading = node('h3'); const titleLink = node('a',item.title);
+      titleLink.href = preferred.href; titleLink.target='_blank'; titleLink.rel='noopener';
+      heading.append(titleLink); info.append(heading);
+      info.append(node('div',[item.publication,item.year,item.series].filter(Boolean).join(' · '),'meta'));
+      if(item.description) info.append(node('p',item.description,'manual-description'));
+      const links = node('div',undefined,'manual-links');
+      const available = [['Original PDF',item.original],['Converted PDF',item.converted]];
+      for(const [label, files] of available) files.forEach((file,i)=>{
+        const link=node('a',label+(files.length>1?' '+(i+1):''),'button');
+        link.href=file.href; link.target='_blank'; link.rel='noopener'; link.title=file.name;
+        links.append(link);
+      });
+      row.append(info,links); results.append(row);
+    }
+    if(!matches.length) results.append(node('p','No matching manuals.','manual-result'));
+    const pages=Math.max(1, Math.ceil(matches.length/pageSize));
+    $('manual-count').textContent=matches.length.toLocaleString()+' of '+data.length.toLocaleString()+' publications';
+    $('manual-page').textContent='Page '+(page+1)+' of '+pages;
+    $('manual-prev').disabled=page===0; $('manual-next').disabled=page+1>=pages;
+  }
+  function filter() {
+    const tokens=query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    matches=data.filter((x,i)=>{
+      if(series.value && x.series!==series.value || year.value && x.year!==year.value) return false;
+      const o=x.original.length>0,c=x.converted.length>0,f=format.value;
+      if(f==='original'&&!o||f==='converted'&&!c||f==='both'&&!(o&&c)||f==='converted-only'&&(!c||o)) return false;
+      return tokens.every(t=>haystacks[i].includes(t));
+    }); page=0; render();
+  }
+  query.value=new URLSearchParams(location.search).get('q')||'';
+  query.addEventListener('input',filter);
+  [series,year,format].forEach(x=>x.addEventListener('change',filter));
+  $('manual-prev').addEventListener('click',()=>{page--;render();});
+  $('manual-next').addEventListener('click',()=>{page++;render();});
+  filter();
+});
 '''
 
 
@@ -263,6 +323,9 @@ class Builder:
         self.items = []
         self.sections = []
         self.provenance_cache = {}
+        self.manual_root = None
+        self.manuals = []
+        self.manual_files = set()
         try:
             from PIL import Image
             self.Image = Image
@@ -297,16 +360,101 @@ class Builder:
             'provenance': prov,
         }
 
+    def load_manuals(self):
+        """Read the generated IBM index, not the source directories or PDFs."""
+        self.manuals = []
+        self.manual_files = set()
+        self.manual_root = None
+        configured = self.cfg.get('manuals_index', 'Manuals/IBM/Browse/index.csv')
+        if not configured:
+            return
+        index = (self.root / configured).resolve()
+        if not index.is_relative_to(self.root):
+            raise ValueError('Manual index must be inside the collection root')
+        if not index.is_file():
+            return
+        self.manual_root = index.parent.parent
+        # Only publish PDFs explicitly listed in the index, never arbitrary files.
+        def paths(row, key, folder):
+            result = []
+            values = json.loads(row[key])
+            if not isinstance(values, list):
+                raise ValueError(f'Invalid {key} in manual index')
+            for value in values:
+                rel = Path(value)
+                source = self.manual_root / rel
+                resolved = source.resolve()
+                allowed = (self.manual_root / folder).resolve()
+                if (rel.is_absolute() or '..' in rel.parts or
+                    not resolved.is_relative_to(allowed) or
+                    not resolved.is_relative_to(self.root) or
+                    resolved.suffix.lower() != '.pdf'):
+                    raise ValueError(f'Invalid manual path: {value}')
+                # Missing files are omitted, not displayed as broken links.
+                if not resolved.is_file():
+                    continue
+                relative = source.relative_to(self.root).as_posix()
+                self.manual_files.add(relative)
+                target = self.out / 'manuals' / 'index.html'
+                result.append({'href': quote(os.path.relpath(source, target.parent).replace(os.sep, '/'), safe='/'),
+                               'name': source.name})
+            return result
+        with index.open(encoding='utf-8', newline='') as stream:
+            reader = csv.DictReader(stream)
+            required = {'publication', 'title', 'year', 'description', 'series',
+                        'original_paths', 'converted_paths'}
+            if not required.issubset(reader.fieldnames or []):
+                raise ValueError(f'Invalid manual index columns: {index}')
+            for row in reader:
+                original = paths(row, 'original_paths', 'Original')
+                converted = paths(row, 'converted_paths', 'Converted/pdf')
+                if original or converted:
+                    self.manuals.append({k: row[k] for k in ('publication', 'title', 'year', 'description', 'series')}
+                                        | {'original': original, 'converted': converted})
+
+    def is_manual_source(self, path):
+        return self.manual_root is not None and path.is_relative_to(self.manual_root)
+
+    def render_manuals(self):
+        if self.manual_root is None:
+            return
+        page = self.out / 'manuals' / 'index.html'
+        page.parent.mkdir(parents=True, exist_ok=True)
+        (self.out / 'assets/manuals-index.js').write_text(
+            'window.MANUAL_INDEX = ' + json.dumps(self.manuals, ensure_ascii=True) + ';\n', encoding='utf-8')
+        (self.out / 'assets/manuals.js').write_text(MANUAL_JS, encoding='utf-8')
+        body = """
+<nav class="crumbs"><a href="../index.html">Computer Collection</a><span>›</span>Manuals</nav>
+<div class="hero"><h1>IBM Manuals</h1><p class="sub">Search original IBM PDFs and converted BookManager manuals. Original editions are preferred when available.</p></div>
+<div class="panel manual-controls">
+  <label for="manual-query">Search titles, publication numbers, and descriptions</label>
+  <input id="manual-query" type="search" placeholder="e.g. SC41, OS/400, token ring">
+  <div class="manual-filters">
+    <label>Series <select id="manual-series"><option value="">All series</option></select></label>
+    <label>Year <select id="manual-year"><option value="">All years</option></select></label>
+    <label>PDF availability <select id="manual-format"><option value="">All manuals</option><option value="original">Original available</option><option value="converted">Converted available</option><option value="both">Both versions</option><option value="converted-only">Converted only</option></select></label>
+  </div>
+  <p class="meta" id="manual-count" aria-live="polite"></p>
+</div>
+<div id="manual-results" class="list manual-results"></div>
+<div class="manual-pagination"><button id="manual-prev">Previous</button><span id="manual-page"></span><button id="manual-next">Next</button></div>
+<noscript>Enable JavaScript to search the combined index.</noscript>
+<script defer src="../assets/manuals-index.js"></script><script defer src="../assets/manuals.js"></script>
+"""
+        page.write_text(self.shell(page, 'IBM Manuals', body), encoding='utf-8')
+
     def scan(self):
         self.items = []
         self.sections = []
         for sc in self.cfg.get('sections', []):
             base = self.root / sc['path']
+            if self.is_manual_source(base):
+                continue
             sec = {'cfg': sc, 'path': sc['path'], 'missing': not base.is_dir(), 'files': [], 'dirs': []}
             if base.is_dir():
                 for dp, dn, fn in os.walk(base):
                     d = Path(dp)
-                    dn[:] = [x for x in dn if not skip(d / x)]
+                    dn[:] = [x for x in dn if not skip(d / x) and not self.is_manual_source(d / x)]
                     if d != base:
                         r = d.relative_to(self.root).as_posix()
                         sec['dirs'].append(r)
@@ -328,7 +476,7 @@ class Builder:
 
     def clean(self):
         self.out.mkdir(parents=True, exist_ok=True)
-        for n in ['browse', 'items', 'thumbnails', 'assets']:
+        for n in ['browse', 'items', 'thumbnails', 'assets', 'manuals']:
             p = self.out / n
             if p.exists():
                 shutil.rmtree(p)
@@ -355,7 +503,8 @@ class Builder:
     def shell(self, page, ttl, body):
         r = self.rootref(page)
         home = self.href(page, self.out / 'index.html')
-        return f'''<!doctype html><html lang="en" data-root="{esc(r)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(ttl)}</title><link rel="stylesheet" href="{esc(r)}/assets/catalog.css"></head><body><header><div class="head"><a class="brand" href="{esc(home)}">{esc(self.cfg.get('title','Computer Collection'))}</a><div class="search"><input id="q" type="search" placeholder="Search catalog…"><div id="results" class="results"></div></div></div></header><main>{body}</main><footer>Generated by Collection Catalog v{VERSION} • {datetime.now().strftime('%Y-%m-%d %H:%M')}</footer><script src="{esc(r)}/assets/catalog-index.js"></script><script src="{esc(r)}/assets/catalog.js"></script></body></html>'''
+        manual_nav = (f'<a class="manual-nav" href="{esc(self.href(page, self.out / 'manuals/index.html'))}">Manuals</a>' if self.manual_root is not None else '')
+        return f'''<!doctype html><html lang="en" data-root="{esc(r)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(ttl)}</title><link rel="stylesheet" href="{esc(r)}/assets/catalog.css"></head><body><header><div class="head"><a class="brand" href="{esc(home)}">{esc(self.cfg.get('title','Computer Collection'))}</a>{manual_nav}<div class="search"><input id="q" type="search" placeholder="Search catalog…"><div id="results" class="results"></div></div></div></header><main>{body}</main><footer>Generated by Collection Catalog v{VERSION} • {datetime.now().strftime('%Y-%m-%d %H:%M')}</footer><script src="{esc(r)}/assets/catalog-index.js"></script><script src="{esc(r)}/assets/catalog.js"></script></body></html>'''
 
     def crumbs(self, page, rel, item=False):
         ps = Path(rel).parts
@@ -409,7 +558,10 @@ class Builder:
                 cards.append(f'<div class="folder"><h3>{esc(sc.get("title",s["path"]))}</h3><p>{esc(sc.get("description",""))}</p><div class="meta">Directory not found</div></div>')
                 continue
             cards.append(f'<div class="folder"><h3><a href="{esc(self.href(page,self.dirpage(s["path"])))}">{esc(sc.get("title",s["path"]))}</a></h3><p>{esc(sc.get("description",""))}</p><div class="stats"><span class="pill">{len(s["files"])} files</span><span class="pill">{cnt["image"]} images</span><span class="pill">{cnt["pdf"]} PDFs</span></div></div>')
-        body = f'<div class="hero"><h1>{esc(self.cfg.get("title","Computer Collection"))}</h1><p class="sub">Browseable catalog of the historical-computer archive. Sections can be enabled incrementally as their source directories are cleaned and organized.</p><div class="stats"><span class="pill">{sum(not s["missing"] for s in self.sections)} enabled section(s)</span><span class="pill">{total} indexed files</span></div></div><div class="grid">{"".join(cards)}</div>'
+        if self.manual_root is not None:
+            total += len(self.manuals)
+            cards.append(f'<div class="folder"><h3><a href="manuals/index.html">Manuals</a></h3><p>IBM technical publications, original and converted PDFs.</p><div class="stats"><span class="pill">{len(self.manuals):,} publications</span></div></div>')
+        body = f'<div class="hero"><h1>{esc(self.cfg.get("title","Computer Collection"))}</h1><p class="sub">Browseable catalog of the historical-computer archive. Sections can be enabled incrementally as their source directories are cleaned and organized.</p><div class="stats"><span class="pill">{sum(not s["missing"] for s in self.sections) + int(self.manual_root is not None)} enabled section(s)</span><span class="pill">{total} indexed files</span></div></div><div class="grid">{"".join(cards)}</div>'
         page.write_text(self.shell(page, self.cfg.get('title', 'Computer Collection'), body), encoding='utf-8')
 
     def render_dir(self, rel):
@@ -420,7 +572,7 @@ class Builder:
         dirs, files = [], []
         if base.is_dir():
             for p in sorted(base.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())):
-                if skip(p):
+                if skip(p) or self.is_manual_source(p):
                     continue
                 r = p.relative_to(self.root).as_posix()
                 if p.is_dir():
@@ -510,8 +662,10 @@ class Builder:
 
     def build(self):
         t = time.time()
+        self.load_manuals()
         self.scan()
         self.clean()
+        self.render_manuals()
         self.master()
         ds = set()
         for s in self.sections:
@@ -543,6 +697,7 @@ class Builder:
         return {
             'files': sum(not x['is_dir'] for x in self.items),
             'folders': sum(x['is_dir'] for x in self.items),
+            'manuals': len(self.manuals),
             'seconds': round(time.time() - t, 2),
             'output': str(self.out),
         }
@@ -582,12 +737,12 @@ class Server:
             def file(self, p):
                 if not p.is_file():
                     return self.send_error(404)
-                d = p.read_bytes()
                 self.send_response(200)
                 self.send_header('Content-Type', mimetypes.guess_type(p.name)[0] or 'application/octet-stream')
-                self.send_header('Content-Length', str(len(d)))
+                self.send_header('Content-Length', str(p.stat().st_size))
                 self.end_headers()
-                self.wfile.write(d)
+                with p.open('rb') as f:
+                    shutil.copyfileobj(f, self.wfile)
 
             def do_GET(self):
                 u = urlparse(self.path).path
@@ -598,6 +753,11 @@ class Server:
                 if p and p.is_file():
                     return self.file(p)
                 first = unquote(u.lstrip('/')).split('/', 1)[0]
+                requested = unquote(u.lstrip('/'))
+                if requested in outer.b.manual_files:
+                    p = self.safe(outer.root, u)
+                    if p and p.is_file():
+                        return self.file(p)
                 if first in outer.sections:
                     p = self.safe(outer.root, u)
                     if p and p.is_file():
